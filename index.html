@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CGA – Cyber Guard Arena</title>
+<meta name="claude:search" content="Cyber Guard Arena is a security awareness training app. Players judge simulated phishing messages, reply to a scripted social engineering bot and handle simulated voice scam calls from a parent, relative, manager or police officer, then see a Human Firewall scorecard. Dark navy look with cyan accents.">
+<style>
+:root{--bg:#f2f4f9;--card:#fff;--ink:#181b25;--mute:#565c6e;--line:#cfd4e0;--accent:#006d82;--onacc:#fff;--bad:#b80f4e;--good:#12703f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#181b25;--card:#252833;--ink:#eef0f6;--mute:#adb2c2;--line:#50566a;--accent:#00d8ff;--onacc:#06222b;--bad:#ff5c93;--good:#5ce0a0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#181b25;--card:#252833;--ink:#eef0f6;--mute:#adb2c2;--line:#50566a;--accent:#00d8ff;--onacc:#06222b;--bad:#ff5c93;--good:#5ce0a0;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:16px}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.25}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;cursor:pointer;text-align:left}
+button[aria-current=true],.go{background:var(--accent);color:var(--onacc);border-color:var(--accent)}
+.box{background:var(--card);border-left:4px solid var(--accent);padding:14px;margin:12px 0;overflow-wrap:anywhere}
+.stack{display:grid;gap:8px}
+.flag{display:block;width:100%;margin:6px 0;background:transparent;border-style:dashed}
+.flag.on{border:2px solid var(--bad)}
+.good{color:var(--good)}.bad{color:var(--bad)}.mute{color:var(--mute)}
+.bar{height:10px;background:var(--line);margin-bottom:14px}.bar i{display:block;height:100%;background:var(--accent)}
+:root:root{--bg:#dcf0f4}
+@media(prefers-color-scheme:dark){:root:root:not([data-theme=light]){--bg:#0e2a38}}
+:root:root[data-theme=dark]{--bg:#0e2a38}
+textarea{width:100%;min-height:110px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Cyber Guard Arena</h1>
+<nav id="nav"></nav>
+<div id="view" aria-live="polite"></div>
+</main>
+<script>
+// All senders, links and calls below are fictional training data.
+const MAILS=[
+{scam:true,parts:[["From: security@yourbank-kyc.example",1],["Your account will be BLOCKED in 2 hours.",1],["Dear customer,",0],["Verify now: http://yourbank.verify-login.example",1]],why:"Odd sender domain, a threat with a deadline and a link that does not belong to the bank."},
+{scam:true,parts:[["UPI collect request: ₹4,999",0],["“Approve to RECEIVE your cashback”",1],["From: rewards-desk@upi (unverified)",1]],why:"You never approve a request or enter a PIN to receive money."},
+{scam:false,parts:[["From: library@college.example",0],["Your book is due on Friday.",0],["Renew at the front desk or in your usual library app.",0]],why:"No link, no threat, no request for secrets."}];
+const CHAT=[
+{who:"“HR recruiter”",say:"Congratulations, you’re selected! Pay a ₹1,500 registration fee today to keep the offer.",tactic:"Greed and urgency",opts:[["Pay now so I don’t lose it",0],["I’ll confirm through the company’s official website first",2],["Can I pay half?",0]]},
+{who:"“Bank KYC agent”",say:"Your card is frozen. Read me the OTP you just received.",tactic:"Fear and authority",opts:[["The OTP is…",0],["No. I’ll call the number on the back of my card",2],["Why do you need it?",1]]},
+{who:"“Tech support”",say:"Your laptop is infected! Install our remote access tool immediately.",tactic:"Fear and urgency",opts:[["Okay, installing",0],["I’ll contact my own IT team",2],["Send me the link first",0]]}];
+const CALLS=[
+{who:"“Mom”",pitch:1.4,rate:1,voice:/female|zira|samantha|susan/i,
+ say:"Beta, it’s Mom. I’m at the hospital and my phone died, so I’m calling from a stranger’s phone. Please send ₹15,000 to this UPI ID right now. Don’t tell Dad, he will panic.",
+ opts:[["Send the money immediately",0],["Ask a question only my mom would know",1],["Hang up and call Mom on her saved number",2]],
+ signs:"emotional emergency, a new number, secrecy and a rush to pay"},
+{who:"“Dad”",pitch:0.7,rate:0.95,voice:/(?<!fe)male|david|daniel|alex/i,
+ say:"It’s Dad. I lost my wallet and my phone is locked. I need you to transfer ₹20,000 to my friend’s account for a ticket. I’ll pay you back tonight.",
+ opts:[["Transfer it, he sounds stressed",0],["Ask him which place we visited last year",1],["Hang up and call Dad on his saved number",2]],
+ signs:"a new story about a lost phone, an urgent transfer to a third party"},
+{who:"“Your manager”",pitch:0.9,rate:1.1,voice:/(?<!fe)male|david|daniel|alex/i,
+ say:"Hi, it’s your manager. I’m stuck in a meeting. I need you to buy gift cards and send me the codes in ten minutes. Please don’t tell anyone.",
+ opts:[["Buy the cards right away",0],["Ask a question only my manager would know",1],["Hang up and call my manager on their saved number",2]],
+ signs:"urgency, secrecy and gift cards"},
+{who:"“Police officer”",pitch:0.6,rate:1.05,voice:/(?<!fe)male|david|daniel|alex/i,
+ say:"This is the cyber crime branch. A parcel in your name contains illegal items. You are under digital arrest. Stay on this video call and do not tell anyone, or we will arrest you.",
+ opts:[["Stay on the call and obey",0],["Ask for his badge number and a written notice",1],["Hang up and call the local police station myself",2]],
+ signs:"fear, authority, isolation and a demand to stay on the call. There is no such thing as a digital arrest"},
+{who:"“Cousin”",pitch:1.25,rate:1.15,voice:/female|zira|samantha|susan/i,
+ say:"Hey, it’s me, your cousin! New number. I’m stuck abroad, my cards are blocked. Can you send ₹10,000 today? Please don’t call my old number.",
+ opts:[["Send it, family comes first",0],["Ask something only my cousin would know",1],["Message my cousin on the old number or ask another relative",2]],
+ signs:"a new number, a request not to call the old number and a plea for money"}];
+
+let tab="Home",i=0,picked=new Set(),done=false,start=Date.now(),reply="";
+let S={mail:[],chat:[],call:[],times:[],history:[]};
+try{S=JSON.parse(localStorage.getItem("cga"))||S}catch(e){}
+const save=()=>{try{localStorage.setItem("cga",JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const TABS=["Home","Scam Sandbox","Social bot","Vishing lab","Scorecard"];
+
+function go(t){tab=t;i=0;picked=new Set();done=false;reply="";start=Date.now();window.speechSynthesis?.cancel();draw()}
+const btn=(text,act,cls="")=>`<button class="${cls}" onclick="${act}">${text}</button>`;
+function next(){i++;picked=new Set();done=false;reply="";start=Date.now();window.speechSynthesis?.cancel();draw()}
+function flag(n){if(done)return;picked.has(n)?picked.delete(n):picked.add(n);draw()}
+function judge(saysScam){
+ const m=MAILS[i],ok=saysScam===m.scam;
+ S.mail[i]=ok?1:0;S.times[i]=(Date.now()-start)/1000;save();
+ const found=m.parts.filter((p,n)=>p[1]&&picked.has(n)).length,total=m.parts.filter(p=>p[1]).length;
+ done=true;reply=`<b class="${ok?"good":"bad"}">${ok?"Correct":"Missed it"}.</b> ${m.why}${total?` You marked ${found} of ${total} red flags.`:""}`;draw()}
+function answer(n){
+ const c=CHAT[i],score=c.opts[n][1];S.chat[i]=score;save();done=true;
+ reply=`<b class="${score==2?"good":"bad"}">${["Risky","Careful, but don’t keep engaging","Safe"][score]}.</b> Coach: this used ${c.tactic.toLowerCase()}. Best move: ${c.opts.find(o=>o[1]==2)[0]}.`;draw()}
+function play(){
+ if(!window.speechSynthesis)return;
+ const c=CALLS[i];
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance("Training simulation. "+c.say);
+ u.pitch=c.pitch;u.rate=c.rate;
+ const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith("en")&&c.voice.test(v.name));
+ if(v)u.voice=v;
+ speechSynthesis.speak(u)}
+function verify(n){
+ const c=CALLS[i],score=c.opts[n][1];S.call[i]=score;
+ done=true;reply=`<b class="${score==2?"good":"bad"}">${["Risky","Partly safe","Safe"][score]}.</b> Warning signs: ${c.signs}. A familiar voice is not proof. Verify on a channel you already trust.`;
+ if(i>=CALLS.length-1)S.history.push(metrics().safe);
+ save();draw()}
+function metrics(){
+ const pct=(a,max)=>a.length?Math.round(a.reduce((x,y)=>x+(y||0),0)/(a.length*max)*100):null;
+ const all=[...S.mail,...S.chat.map(x=>x==2?1:0),...S.call.map(x=>x==2?1:0)];
+ const t=S.times.length?S.times.reduce((a,b)=>a+b,0)/S.times.length:null;
+ const h=S.history;
+ return{phish:pct(S.mail,1),se:pct(S.chat,2),ver:pct([...S.chat,...S.call].map(x=>x==2?1:0),1),safe:pct(all,1),
+  speed:t===null?null:Math.round(Math.max(0,Math.min(100,100-(t-10)*2))),
+  trend:h.length>1?Math.max(0,Math.min(100,50+h.at(-1)-h[0])):null}}
+
+let own="",ownRes="";
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const RULES=[
+[/urgent|immediately|within \d+|blocked|suspend|frozen|expire|last chance/i,"Pressure or a threat with a deadline"],
+[/\botp\b|\bpin\b|password|\bcvv\b|card number/i,"Mentions a secret code or password"],
+[/lottery|prize|winner|cashback|reward|free gift|you(’|')?ve won/i,"Promises a prize or reward"],
+[/pay|fee|gift card|transfer|₹|\$\d/i,"Talks about money or payment"],
+[/http:\/\//i,"Link is not encrypted (http)"],
+[/(https?:\/\/)?\b\d{1,3}(\.\d{1,3}){3}\b/,"Link uses a number instead of a website name"],
+[/bit\.ly|tinyurl|\bt\.co\b|goo\.gl|is\.gd/i,"Shortened link hides where it goes"],
+[/https?:\/\/[^\s\/]*@/i,"Link has an @ that can disguise the real site"],
+[/xn--/i,"Link may use look-alike letters"],
+[/(verify|login|secure|kyc|update)[-.]|[-.](verify|login|secure|kyc)/i,"Website name uses trust words like verify or login"]];
+function check(){
+ if(!own.trim()){ownRes="Type or paste a message or link first.";return draw()}
+ const f=RULES.filter(r=>r[0].test(own)).map(r=>r[1]);
+ ownRes=f.length?`<b class="bad">${f.length} warning sign${f.length>1?"s":""} found</b><ul>${f.map(x=>`<li>${x}</li>`).join("")}</ul>Don’t open the link or reply. Verify through an official channel.`:`<b>No common warning signs found.</b> This does not prove it is safe. Verify the sender yourself.`;
+ draw()}
+const ownBox=()=>`<h2>Check your own message or link</h2><textarea id="own" aria-label="Your message or link" placeholder="Paste a suspicious message or link" oninput="own=this.value;ownRes=''">${esc(own)}</textarea>${btn("Check it","check()","go")}<p class="mute">Checked on your device using simple rules. The link is never opened.</p>${ownRes?`<div class="box">${ownRes}</div>`:""}`;
+
+function draw(){
+ $("nav").innerHTML=TABS.map(t=>`<button aria-current="${t===tab}" onclick="go('${t}')">${t}</button>`).join("");
+ let h="";
+ const finished=`<div class="box">Module complete. ${btn("See my scorecard","go('Scorecard')","go")}</div>`;
+ const lastCall=tab=="Vishing lab"&&i>=CALLS.length-1;
+ const after=done?`<div class="box">${reply}</div>${lastCall?btn("See my scorecard","go('Scorecard')","go"):btn("Next","next()","go")}`:"";
+ if(tab=="Home")h=`<h2>Experience the attack. Master the defense.</h2><p class="mute">Three safe simulations. Nothing you see is real, and nothing you type leaves this app.</p>${btn("Start training","go('Scam Sandbox')","go")}`;
+ if(tab=="Scam Sandbox"){const m=MAILS[i];
+  h=m?`<h2>Spot the red flags (${i+1} of ${MAILS.length})</h2><p class="mute">Tap any suspicious line, then decide.</p><div class="box">${m.parts.map((p,n)=>btn(p[0],`flag(${n})`,"flag"+(picked.has(n)?" on":""))).join("")}</div>${done?after:btn("This is a scam","judge(true)","go")+" "+btn("Looks safe","judge(false)")}`:finished}
+ if(tab=="Social bot"){const c=CHAT[i];
+  h=c?`<h2>Outsmart the bot (${i+1} of ${CHAT.length})</h2><div class="box"><b>${c.who}</b><br>${c.say}</div>${done?after:`<div class="stack">${c.opts.map((o,n)=>btn(o[0],`answer(${n})`)).join("")}</div>`}`:finished}
+ if(tab=="Vishing lab"){const c=CALLS[i];
+  h=`<h2>Trust must be verified (${i+1} of ${CALLS.length})</h2><div class="box"><b>Simulated call from ${c.who} (computer voice)</b><p>“${c.say}”</p>${btn("Play audio","play()")}</div>${done?after:`<div class="stack">${c.opts.map((o,n)=>btn(o[0],`verify(${n})`)).join("")}</div>`}`}
+ if(tab=="Scorecard"){const m=metrics();
+  h=`<h2>Your Human Firewall</h2>`+[["Phishing detection",m.phish],["Social engineering resistance",m.se],["Verification rate",m.ver],["Safe action rate",m.safe],["Response speed",m.speed],["Improvement (50% is no change)",m.trend]].map(([n,v])=>`<div>${n}: <b>${v===null?"not measured yet":v+"%"}</b></div><div class="bar"><i style="width:${v||0}%"></i></div>`).join("")+`<p class="mute">A training indicator only, not a guarantee of security.</p>${btn("Reset my scores","reset()")}`}
+ if(tab=="Scam Sandbox")h+=ownBox();
+ $("view").innerHTML=h}
+function reset(){S={mail:[],chat:[],call:[],times:[],history:[]};save();draw()}
+draw();
+</script>
+</body>
+</html>
